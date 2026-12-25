@@ -2,7 +2,7 @@
 ## Title: LazyGuildInvite
 ## Notes: Forever-safe guild invites. Click a player, click Invite, copy /ginvite, then paste it in chat.
 ## Author: firehuge
-## Version: 0.3.0
+## Version: 0.3.1
 ## Category: Guild
 ## SavedVariables: LazyGuildInviteDB
 ## AllowLoadGameType: forever

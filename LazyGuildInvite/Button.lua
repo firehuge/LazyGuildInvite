@@ -6,12 +6,18 @@ local HOVER_R, HOVER_G, HOVER_B = 0.90, 0.20, 0.20
 local PRESS_R, PRESS_G, PRESS_B = 0.62, 0.08, 0.08
 local EDGE_R, EDGE_G, EDGE_B = 0.45, 0.05, 0.05
 
+-- Selected player is already in a guild: solid black button.
+local BLACK_R, BLACK_G, BLACK_B, BLACK_A = 0.05, 0.05, 0.06, 0.96
+local BLACK_HOVER_R, BLACK_HOVER_G, BLACK_HOVER_B = 0.09, 0.09, 0.10
+local BLACK_EDGE_R, BLACK_EDGE_G, BLACK_EDGE_B = 0.25, 0.25, 0.28
+local BLACK_TEXT_R, BLACK_TEXT_G, BLACK_TEXT_B = 0.62, 0.62, 0.66
+
 local BUTTON_WIDTH = 124
 local BUTTON_HEIGHT = 28
 local FRAME_WIDTH = 156
 local FRAME_HEIGHT = 68
 
-local function ApplySolidBackdrop(frame, r, g, b, a)
+local function ApplySolidBackdrop(frame, r, g, b, a, er, eg, eb)
   if not frame.SetBackdrop then
     return
   end
@@ -23,7 +29,7 @@ local function ApplySolidBackdrop(frame, r, g, b, a)
     insets = { left = 1, right = 1, top = 1, bottom = 1 },
   })
   frame:SetBackdropColor(r, g, b, a or 1)
-  frame:SetBackdropBorderColor(EDGE_R, EDGE_G, EDGE_B, 1)
+  frame:SetBackdropBorderColor(er or EDGE_R, eg or EDGE_G, eb or EDGE_B, 1)
 end
 
 function LGI:SavePosition()
@@ -85,10 +91,18 @@ function LGI:ApplyLock()
   local unlocked = not (self.db and self.db.locked)
   frame:SetMovable(unlocked)
   frame:EnableMouse(true)
-  if self.inviteButton then
-    self.inviteButton:RegisterForDrag(unlocked and "LeftButton" or nil)
+  -- Never pass nil: WoW 12.x rejects RegisterForDrag(nil). No arguments clears dragging.
+  if unlocked then
+    if self.inviteButton then
+      self.inviteButton:RegisterForDrag("LeftButton")
+    end
+    frame:RegisterForDrag("LeftButton")
+  else
+    if self.inviteButton then
+      self.inviteButton:RegisterForDrag()
+    end
+    frame:RegisterForDrag()
   end
-  frame:RegisterForDrag(unlocked and "LeftButton" or nil)
 end
 
 function LGI:ToggleShown()
@@ -103,9 +117,36 @@ function LGI:ToggleShown()
   self:Print(self.db.shown and "Invite button shown." or "Invite button hidden.")
 end
 
+-- True when the selected player is known to already be in a guild.
+function LGI:IsSelectedPlayerGuilded()
+  if not self.selectedName then
+    return false
+  end
+  local ok, guildName = pcall(self.GetSelectedGuildName, self)
+  if not ok then
+    return false
+  end
+  guildName = self:SafeString(guildName)
+  return guildName ~= nil
+end
+
 function LGI:UpdateButtonVisual(state)
   local button = self.inviteButton
   if not button then
+    return
+  end
+  self.visualState = state or self.visualState or "normal"
+  state = self.visualState
+  if self:IsSelectedPlayerGuilded() then
+    -- Blacked out: hover/press stay dark instead of flashing red.
+    if state == "hover" or state == "pressed" then
+      ApplySolidBackdrop(button, BLACK_HOVER_R, BLACK_HOVER_G, BLACK_HOVER_B, BLACK_A, BLACK_EDGE_R, BLACK_EDGE_G, BLACK_EDGE_B)
+    else
+      ApplySolidBackdrop(button, BLACK_R, BLACK_G, BLACK_B, BLACK_A, BLACK_EDGE_R, BLACK_EDGE_G, BLACK_EDGE_B)
+    end
+    if button.label then
+      button.label:SetTextColor(BLACK_TEXT_R, BLACK_TEXT_G, BLACK_TEXT_B, 1)
+    end
     return
   end
   if state == "hover" then
@@ -114,6 +155,9 @@ function LGI:UpdateButtonVisual(state)
     ApplySolidBackdrop(button, PRESS_R, PRESS_G, PRESS_B)
   else
     ApplySolidBackdrop(button, RED_R, RED_G, RED_B)
+  end
+  if button.label then
+    button.label:SetTextColor(1, 1, 1, 1)
   end
 end
 
@@ -159,6 +203,7 @@ function LGI:RefreshButton()
   end
 
   self:RefreshStatusLine()
+  self:UpdateButtonVisual()
   self:RefreshThrottleBadge()
   self:RefreshQueueUI()
 

@@ -4,7 +4,7 @@ local LGI = {}
 _G.LazyGuildInvite = LGI
 
 LGI.ADDON_NAME = ADDON_NAME
-LGI.VERSION = "0.3.0"
+LGI.VERSION = "0.3.1"
 LGI.PREFIX = "|cffcc1f1fLazyGuildInvite|r"
 LGI.EMPTY_LABEL = "No target"
 LGI.INVITE_LIMIT = 10
@@ -191,6 +191,13 @@ function LGI:OnEvent(event, ...)
     self:RefreshButton()
   elseif event == "PLAYER_TARGET_CHANGED" then
     self:CaptureTarget()
+    self:RefreshButton()
+  elseif event == "UNIT_NAME_UPDATE" then
+    local unit = ...
+    if unit == "target" then
+      -- Guild info can arrive after the target changes; refresh the black/red state.
+      self:RefreshButton()
+    end
   elseif event == "CHAT_MSG_WHISPER" then
     local text, sender = ...
     self:HandleWhisper(text, sender)
@@ -206,6 +213,7 @@ function LGI:Start()
   frame:RegisterEvent("PLAYER_LOGIN")
   frame:RegisterEvent("PLAYER_ENTERING_WORLD")
   frame:RegisterEvent("PLAYER_TARGET_CHANGED")
+  pcall(frame.RegisterEvent, frame, "UNIT_NAME_UPDATE")
   frame:RegisterEvent("CHAT_MSG_WHISPER")
   frame:RegisterEvent("PLAYER_GUILD_UPDATE")
   frame:RegisterEvent("GUILD_RANKS_UPDATE")
